@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const from = sp.get("from");
   const to = sp.get("to");
-  const dateParam = sp.get("date");
+    const dateParam = sp.get("date") || null;
 
   let start: string | null;
   let end: string | null;
