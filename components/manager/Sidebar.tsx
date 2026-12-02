@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   Users,
+  UserCog,
   Route as RouteIcon,
   Truck,
 } from "lucide-react";
@@ -15,6 +16,7 @@ const menuItems = [
   { href: "/manager/deliveries", label: "รายการขนส่ง", icon: Package },
   { href: "/manager/customers", label: "ข้อมูลลูกค้า", icon: Users },
   { href: "/manager/routes", label: "จัดการรอบรถ", icon: RouteIcon },
+  { href: "/manager/employees", label: "พนักงาน", icon: UserCog },
 ];
 
 export default function Sidebar() {

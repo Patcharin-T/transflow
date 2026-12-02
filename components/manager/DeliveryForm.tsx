@@ -7,11 +7,13 @@ import CustomerAddressPicker, {
   type PickedCustomer,
 } from "@/components/manager/CustomerAddressPicker";
 import { createClient } from "@/lib/supabase/client";
+import { normalizeBill } from "@/lib/bill";
 
 export type DeliveryInitial = {
   id: string;
   customer: PickedCustomer;
   address_id: string;
+  bill_number: string | null;
   product_description: string;
   quantity: number;
   delivery_date: string;
@@ -30,6 +32,7 @@ export default function DeliveryForm({ userId, defaultDate, delivery }: Props) {
 
   const [customer, setCustomer] = useState<PickedCustomer | null>(delivery?.customer ?? null);
   const [addressId, setAddressId] = useState<string | null>(delivery?.address_id ?? null);
+  const [billNumber, setBillNumber] = useState(delivery?.bill_number ?? "");
   const [product, setProduct] = useState(delivery?.product_description ?? "");
   const [quantity, setQuantity] = useState(String(delivery?.quantity ?? 1));
   const [date, setDate] = useState(delivery?.delivery_date ?? defaultDate ?? "");
@@ -52,12 +55,19 @@ export default function DeliveryForm({ userId, defaultDate, delivery }: Props) {
       return;
     }
 
+    const bill = normalizeBill(billNumber);
+    if (bill.length > 50) {
+      setError("เลขที่บิลต้องไม่เกิน 50 ตัวอักษร");
+      return;
+    }
+
     setSaving(true);
     const supabase = createClient();
 
     const payload = {
       customer_id: customer.id,
       address_id: addressId,
+      bill_number: bill || null,
       product_description: product.trim(),
       quantity: qty,
       delivery_date: date,
@@ -115,6 +125,14 @@ export default function DeliveryForm({ userId, defaultDate, delivery }: Props) {
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-slate-800">2. รายละเอียดสินค้า</h2>
+
+        <FormField
+          label="เลขที่บิล"
+          value={billNumber}
+          onChange={setBillNumber}
+          required={!isEdit}
+          placeholder="เช่น INV-1001"
+        />
 
         <FormField label="รายละเอียดสินค้า" value={product} onChange={setProduct} required />
 

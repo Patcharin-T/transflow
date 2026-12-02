@@ -36,7 +36,7 @@ export default async function DeliveriesPage({
   let query = supabase
     .from("deliveries")
     .select(
-      "id, delivery_code, product_description, quantity, delivery_date, note, status, delivered_at, customers(customer_code, name), customer_addresses(label), route_deliveries(routes(route_name, profiles(full_name)))"
+      "id, delivery_code, bill_number, product_description, quantity, delivery_date, note, status, delivered_at, customers(customer_code, name), customer_addresses(label), route_deliveries(routes(route_name, profiles(full_name)))"
     )
     .order("delivery_date", { ascending: false })
     .order("delivery_code", { ascending: false });
@@ -81,6 +81,7 @@ export default async function DeliveriesPage({
     const conditions = [
       `delivery_code.ilike.%${keyword}%`,
       `product_description.ilike.%${keyword}%`,
+      `bill_number.ilike.%${keyword}%`,
     ];
     if (customerIds.length > 0) {
       conditions.push(`customer_id.in.(${customerIds.join(",")})`);
@@ -113,7 +114,7 @@ export default async function DeliveriesPage({
           <input
             name="q"
             defaultValue={keyword}
-            placeholder="รหัสรายการ, ลูกค้า, สินค้า"
+            placeholder="รหัสรายการ, เลขที่บิล, ลูกค้า, สินค้า"
             className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600"
           />
         </div>
@@ -207,6 +208,11 @@ export default async function DeliveriesPage({
                     >
                       {d.delivery_code}
                     </Link>
+                      {d.bill_number && (
+                      <p className="text-xs font-normal text-slate-500">
+                        บิล {d.bill_number}
+                      </p>
+                    )}
                   </td>
                   <td className="px-5 py-3">
                     <p className="text-slate-800">{d.customers?.name ?? "-"}</p>

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { statusStyle } from "@/lib/deliveryStatus";
+import { normalizeBill } from "@/lib/bill";
 import {
   DELIVERY_SELECT,
   MAX_LIMIT,
   UNFINISHED,
   checkApiKey,
+  checkSession,
   badRequest,
   cleanKeyword,
   resolveDate,
@@ -21,6 +23,9 @@ export async function GET(request: Request) {
   const denied = checkApiKey(request);
   if (denied) return denied;
 
+  const noSession = await checkSession(request);
+  if (noSession) return noSession;
+
   const sp = new URL(request.url).searchParams;
 
   const status = sp.get("status"); // pending | assigned | in_transit | delivered | unfinished
@@ -28,6 +33,7 @@ export async function GET(request: Request) {
   const customer = cleanKeyword(sp.get("customer"));
   const driver = cleanKeyword(sp.get("driver"));
   const route = cleanKeyword(sp.get("route"));
+  const bill = normalizeBill(sp.get("bill") ?? "").slice(0, 50); // เลขที่บิล (ตรงทั้งหมด)
   const limit = Math.min(Math.max(Number(sp.get("limit")) || 10, 1), MAX_LIMIT);
 
   if (status && status !== "unfinished" && !(status in statusStyle)) {
@@ -55,6 +61,7 @@ export async function GET(request: Request) {
   else if (status) query = query.eq("status", status);
 
   if (date) query = query.eq("delivery_date", date);
+  if (bill) query = query.eq("bill_number", bill);
 
   // กรองตามชื่อลูกค้า
   if (customer) {

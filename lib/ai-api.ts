@@ -1,13 +1,14 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { statusStyle, type DeliveryStatus } from "@/lib/deliveryStatus";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const UNFINISHED: DeliveryStatus[] = ["pending", "assigned", "in_transit"];
 export const MAX_LIMIT = 20;
 
 // คอลัมน์ที่อนุญาตให้ส่งให้บอต (ไม่มีเบอร์โทรใดๆ)
 export const DELIVERY_SELECT =
-  "delivery_code, product_description, quantity, delivery_date, note, status, delivered_at, customers(name), customer_addresses(label, address_line), route_deliveries(routes(route_name, work_date, profiles(full_name)))";
+  "delivery_code, bill_number, product_description, quantity, delivery_date, note, status, delivered_at, customers(name), customer_addresses(label, address_line), route_deliveries(routes(route_name, work_date, profiles(full_name)))";
 
 // ---------- ตรวจรหัสลับ ----------
 // รับได้ทั้ง header "x-api-key: <รหัส>" และ "Authorization: Bearer <รหัส>"
@@ -101,6 +102,7 @@ type RouteLink = {
 
 export type DeliveryRow = {
   delivery_code: string;
+  bill_number: string | null;
   product_description: string;
   quantity: number;
   delivery_date: string;
@@ -126,6 +128,7 @@ export function toItem(row: DeliveryRow) {
 
   return {
     delivery_code: row.delivery_code,
+    bill_number: row.bill_number,
     status: row.status,
     status_label: statusStyle[row.status].label,
     customer: row.customers?.name ?? null,
@@ -142,4 +145,57 @@ export function toItem(row: DeliveryRow) {
     driver,
     responsible,
   };
+  
+}
+// ---------- เซสชันของพนักงานที่ยืนยันตัวตนแล้ว ----------
+export function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+// ตอบสถานะ 200 พร้อม ok:false เพื่อให้เครื่องมือของบอตอ่านข้อความได้
+export function sessionInvalid() {
+  return NextResponse.json({
+    ok: false,
+    error: "session_invalid",
+    message:
+      "ยังไม่ได้ยืนยันตัวตนหรือเซสชันหมดอายุ กรุณายืนยันตัวตนด้วยรหัสพนักงาน เบอร์โทร และ PIN",
+  });
+}
+
+// ตรวจโทเคนเซสชัน: ถูกต้อง ไม่หมดอายุ และพนักงานยังทำงานอยู่
+// คืน null ถ้าผ่าน ถ้าไม่ผ่านคืนคำตอบที่ต้องส่งกลับ
+export async function checkSession(request: Request): Promise<NextResponse | null> {
+  const url = new URL(request.url);
+  const token =
+    request.headers.get("x-session-token") ?? url.searchParams.get("session_token") ?? "";
+
+  if (!/^[0-9a-f]{64}$/.test(token)) return sessionInvalid();
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("employee_sessions")
+    .select("id, employees(status)")
+    .eq("token_hash", hashToken(token))
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+
+  if (error) {
+    console.error("session lookup failed:", error.message);
+    return serverError();
+  }
+
+  const row = data as unknown as {
+    id: string;
+    employees: { status: string } | { status: string }[] | null;
+  } | null;
+  const employee = Array.isArray(row?.employees) ? row?.employees[0] : row?.employees;
+
+  if (!row || !employee || employee.status !== "active") return sessionInvalid();
+
+  await supabase
+    .from("employee_sessions")
+    .update({ last_used_at: new Date().toISOString() })
+    .eq("id", row.id);
+
+  return null;
 }

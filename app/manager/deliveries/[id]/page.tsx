@@ -15,6 +15,7 @@ type RouteInfo = {
 type DeliveryDetail = {
   id: string;
   delivery_code: string;
+  bill_number: string | null;
   product_description: string;
   quantity: number;
   delivery_date: string;
@@ -52,7 +53,7 @@ export default async function DeliveryDetailPage({
     supabase
       .from("deliveries")
       .select(
-        "id, delivery_code, product_description, quantity, delivery_date, note, status, delivered_at, created_by, created_at, customers(customer_code, name, phone), customer_addresses(label, address_line, contact_name, contact_phone), route_deliveries(routes(route_name, work_date, profiles(full_name, phone)))"
+        "id, delivery_code, bill_number, product_description, quantity, delivery_date, note, status, delivered_at, created_by, created_at, customers(customer_code, name, phone), customer_addresses(label, address_line, contact_name, contact_phone), route_deliveries(routes(route_name, work_date, profiles(full_name, phone)))"
       )
       .eq("id", id)
       .maybeSingle(),
@@ -137,6 +138,10 @@ export default async function DeliveryDetailPage({
             <span className="text-right text-slate-800">
               {d.customers?.name ?? "-"} ({d.customers?.customer_code ?? "-"})
             </span>
+          </div>
+          <div className={row}>
+            <span className="text-slate-500">เลขที่บิล</span>
+            <span className="text-right text-slate-800">{d.bill_number ?? "-"}</span>
           </div>
           <div className={row}>
             <span className="text-slate-500">สินค้า</span>

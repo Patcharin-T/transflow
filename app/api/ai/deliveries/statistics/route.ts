@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { DeliveryStatus } from "@/lib/deliveryStatus";
 import {
   checkApiKey,
+  checkSession,
   badRequest,
   resolveDate,
   serverError,
@@ -29,6 +30,9 @@ function add(counts: Counts, status: DeliveryStatus) {
 export async function GET(request: Request) {
   const denied = checkApiKey(request);
   if (denied) return denied;
+
+  const noSession = await checkSession(request);
+  if (noSession) return noSession;
 
   const sp = new URL(request.url).searchParams;
   const from = sp.get("from");

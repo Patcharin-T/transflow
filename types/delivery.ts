@@ -10,6 +10,7 @@ type RouteLink = {
 export type Delivery = {
   id: string;
   delivery_code: string;
+  bill_number: string | null;
   product_description: string;
   quantity: number;
   delivery_date: string;

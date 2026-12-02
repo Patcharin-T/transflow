@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   DELIVERY_SELECT,
   checkApiKey,
+  checkSession,
   badRequest,
   serverError,
   toItem,
@@ -15,6 +16,9 @@ export async function GET(
 ) {
   const denied = checkApiKey(request);
   if (denied) return denied;
+
+  const noSession = await checkSession(request);
+  if (noSession) return noSession;
 
   const { deliveryId } = await params;
   const code = deliveryId.trim().toUpperCase();

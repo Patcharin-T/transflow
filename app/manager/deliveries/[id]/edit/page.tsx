@@ -8,6 +8,7 @@ import type { DeliveryStatus } from "@/lib/deliveryStatus";
 type EditRow = {
   id: string;
   delivery_code: string;
+  bill_number: string | null;
   address_id: string;
   product_description: string;
   quantity: number;
@@ -28,7 +29,7 @@ export default async function EditDeliveryPage({
   const { data } = await supabase
     .from("deliveries")
     .select(
-      "id, delivery_code, address_id, product_description, quantity, delivery_date, note, status, customers(id, customer_code, name)"
+      "id, delivery_code, bill_number, address_id, product_description, quantity, delivery_date, note, status, customers(id, customer_code, name)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -59,6 +60,7 @@ export default async function EditDeliveryPage({
             id: d.id,
             customer: d.customers,
             address_id: d.address_id,
+            bill_number: d.bill_number,
             product_description: d.product_description,
             quantity: d.quantity,
             delivery_date: d.delivery_date,
