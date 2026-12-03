@@ -64,15 +64,21 @@ export async function POST(request: Request) {
     return serverError();
   }
 
-  const emp = ((reserved ?? []) as ReservedEmployee[])[0];
+    const emp = ((reserved ?? []) as ReservedEmployee[])[0];
   if (!emp) {
     verifyPin(pin, DUMMY_HASH);
+    console.warn("verify failed: not_found_or_locked", code);
     return fail();
   }
 
   const phoneOk = emp.phone === phone;
   const pinOk = emp.pin_hash ? verifyPin(pin, emp.pin_hash) : false;
-  if (emp.status !== "active" || !phoneOk || !pinOk) return fail();
+    if (emp.status !== "active" || !phoneOk || !pinOk) {
+    const reason =
+      emp.status !== "active" ? "inactive" : !phoneOk ? "phone_mismatch" : !emp.pin_hash ? "no_pin" : "pin_mismatch";
+    console.warn("verify failed:", reason, code);
+    return fail();
+  }
 
   // ผ่าน: ออกโทเคนใหม่ (แทนที่โทเคนเก่าของคนนี้) และล้างตัวนับการลองผิด
   const token = randomBytes(32).toString("hex");
