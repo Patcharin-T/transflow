@@ -35,18 +35,30 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
+    console.warn("verify bad_request: body is not valid JSON");
     return badRequest("ต้องส่งข้อมูลเป็น JSON");
   }
 
   const b = (body ?? {}) as Record<string, unknown>;
   const code = normalizeEmployeeCode(String(b.employee_code ?? ""));
   const phone = normalizePhone(String(b.phone ?? ""));
-  // PIN ที่ส่งมาเป็นตัวเลข อาจทำเลข 0 นำหน้าหาย จึงเติมให้ครบ 6 หลัก
+  // PIN เป็นตัวเลขล้วน: ตัดช่องว่าง ขีด และอักขระอื่นออก
+  // ถ้าส่งมาเป็นตัวเลข เลข 0 นำหน้าอาจหาย จึงเติมให้ครบ 6 หลัก
   const pin =
-    typeof b.pin === "number" ? String(b.pin).padStart(6, "0") : String(b.pin ?? "").trim();
+    typeof b.pin === "number"
+      ? String(b.pin).padStart(6, "0")
+      : String(b.pin ?? "").replace(/\D/g, "");
 
   // รูปแบบไม่ถูกต้อง: แจ้งให้แก้ และไม่นับเป็นการลอง
   if (!code || code.length > 30 || !isValidPhone(phone) || !/^\d{6}$/.test(pin)) {
+    // บันทึกเฉพาะ "รูปร่าง" ของข้อมูล ไม่บันทึกค่าจริง
+    console.warn("verify bad_format", {
+      keys: Object.keys(b),
+      codeLen: code.length,
+      phoneValid: isValidPhone(phone),
+      pinLen: pin.length,
+      unreplacedVariables: JSON.stringify(b).includes("<<"),
+    });
     return NextResponse.json({
       ok: false,
       message: "กรุณาระบุรหัสพนักงาน เบอร์โทร (ตัวเลข 9-10 หลัก) และ PIN (ตัวเลข 6 หลัก)",
@@ -64,7 +76,7 @@ export async function POST(request: Request) {
     return serverError();
   }
 
-    const emp = ((reserved ?? []) as ReservedEmployee[])[0];
+  const emp = ((reserved ?? []) as ReservedEmployee[])[0];
   if (!emp) {
     verifyPin(pin, DUMMY_HASH);
     console.warn("verify failed: not_found_or_locked", code);
@@ -73,9 +85,15 @@ export async function POST(request: Request) {
 
   const phoneOk = emp.phone === phone;
   const pinOk = emp.pin_hash ? verifyPin(pin, emp.pin_hash) : false;
-    if (emp.status !== "active" || !phoneOk || !pinOk) {
+  if (emp.status !== "active" || !phoneOk || !pinOk) {
     const reason =
-      emp.status !== "active" ? "inactive" : !phoneOk ? "phone_mismatch" : !emp.pin_hash ? "no_pin" : "pin_mismatch";
+      emp.status !== "active"
+        ? "inactive"
+        : !phoneOk
+          ? "phone_mismatch"
+          : !emp.pin_hash
+            ? "no_pin"
+            : "pin_mismatch";
     console.warn("verify failed:", reason, code);
     return fail();
   }
@@ -100,6 +118,8 @@ export async function POST(request: Request) {
     .from("employees")
     .update({ failed_attempts: 0, locked_until: null })
     .eq("id", emp.id);
+
+  console.info("verify ok", code);
 
   return NextResponse.json(
     {
